@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Decode</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Major+Mono+Display&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   CONFIG — EDIT EVERYTHING IN THE <script> CONFIG BLOCK BELOW.
+   You do NOT need to touch any code here. Scroll to the very
+   bottom <script> tag and edit the PUZZLE array.
+   ============================================================ */
+
+:root{
+  --bg:#0a0c10;
+  --panel:#11151c;
+  --ink:#e7e3d6;
+  --dim:#5c6470;
+  --line:#1d232d;
+  --accent:#c8a24a;       /* warm gold — neutral, "dossier" */
+  --good:#3a7d4f;
+  --good-glow:rgba(74,180,110,.5);
+  --cell:#2e3953;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);}
+body{
+  font-family:'Fraunces',Georgia,serif;
+  min-height:100dvh;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #141a24 0%, transparent 60%),
+    repeating-linear-gradient(0deg, transparent, transparent 38px, rgba(255,255,255,.012) 39px),
+    var(--bg);
+  overflow-x:hidden;
+}
+
+.wrap{max-width:760px;margin:0 auto;padding:32px 18px 80px;}
+
+header{text-align:center;margin-bottom:26px;}
+.kicker{
+  font-family:'Major Mono Display',monospace;
+  font-size:.72rem;letter-spacing:.42em;color:var(--accent);
+  text-transform:uppercase;margin-bottom:14px;opacity:.9;
+}
+h1{
+  font-family:'Fraunces',serif;font-weight:900;font-size:2.4rem;
+  margin:0 0 10px;letter-spacing:-.01em;line-height:1;
+}
+.sub{color:var(--dim);font-size:1rem;max-width:46ch;margin:0 auto;font-weight:400;}
+
+.progress{
+  font-family:'Major Mono Display',monospace;font-size:.7rem;
+  letter-spacing:.25em;color:var(--dim);text-align:center;margin:22px 0 10px;
+}
+.bar{height:3px;background:var(--line);border-radius:3px;overflow:hidden;max-width:340px;margin:0 auto 30px;}
+.bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),#f0d488);transition:width .5s ease;}
+
+/* ---- clue rows ---- */
+.row{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:14px 14px 16px;
+  margin-bottom:12px;
+  transition:border-color .3s, box-shadow .3s, opacity .3s;
+}
+.row.solved{border-color:var(--good);box-shadow:0 0 0 1px var(--good) inset, 0 6px 24px -12px var(--good-glow);}
+.row-top{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;}
+.num{
+  font-family:'Major Mono Display',monospace;font-size:.78rem;
+  color:var(--accent);min-width:1.8em;
+}
+.clue{font-size:1.02rem;line-height:1.35;color:var(--ink);font-weight:400;}
+.row.solved .clue{color:var(--dim);}
+.status{
+  margin-left:auto;
+  flex-shrink:0;
+  align-self:center;
+  font-family:'Major Mono Display',monospace;
+  font-size:.56rem;
+  letter-spacing:.12em;
+  color:var(--dim);
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:3px 9px;
+  white-space:nowrap;
+  transition:color .4s, border-color .4s;
+}
+.row.solved .status{color:#7dd99a;border-color:var(--good);}
+
+/* ---- letter cells ---- */
+.cells{
+  display:flex;gap:5px;
+  flex-wrap:nowrap;
+  align-items:center;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  padding-bottom:2px;
+  position:relative;
+}
+.cells::-webkit-scrollbar{display:none;}
+.spacer{
+  width:34px;height:42px;flex-shrink:0;
+  border-radius:7px;
+  background:var(--panel);
+  border:none;
+  pointer-events:none;
+}
+.cell{
+  width:34px;height:42px;border-radius:7px;
+  background:var(--cell);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Major Mono Display',monospace;font-size:1.15rem;
+  text-transform:uppercase;color:var(--ink);text-align:center;
+  caret-color:var(--accent);outline:none;
+  transition:border-color .2s, background .2s, transform .12s;
+}
+.cell:focus{border-color:var(--accent);background:#161b23;}
+.cell.key{
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent) inset;
+}
+.cell.key::after{content:none;}
+.row.solved .cell{background:#0f1a12;border-color:var(--good);color:#cdebd5;}
+.row.solved .cell.key{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;}
+.cell.shake{animation:shake .35s;}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+
+.cell.pop{animation:cellPop .5s ease forwards;}
+@keyframes cellPop{
+  0%  {transform:translateY(0) scale(1);}
+  35% {transform:translateY(-7px) scale(1.18);}
+  65% {transform:translateY(2px) scale(0.96);}
+  100%{transform:translateY(0) scale(1);}
+}
+
+.hint{font-family:'Major Mono Display',monospace;font-size:.6rem;letter-spacing:.15em;color:var(--dim);margin-top:8px;opacity:.7;}
+
+/* ---- the assembling key phrase strip ---- */
+.vault{
+  position:sticky;top:0;z-index:20;
+  background:linear-gradient(180deg,var(--bg) 60%,transparent);
+  padding:12px 0 16px;margin:-32px -18px 24px;
+}
+.vault-inner{
+  display:flex;gap:4px;justify-content:center;flex-wrap:wrap;
+  max-width:760px;margin:0 auto;padding:0 18px;
+}
+.vault .v{
+  width:24px;height:30px;border-radius:5px;
+  background:var(--cell);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Major Mono Display',monospace;font-size:.9rem;
+  color:var(--accent);transition:all .35s;
+}
+.vault .v.lit{background:#1a1308;border-color:var(--accent);box-shadow:0 0 14px -4px var(--accent);transform:translateY(-2px);}
+.vault .v.space{border:none;background:none;width:8px;box-shadow:none;}
+
+/* ============ FINALE ============ */
+#finale{
+  position:fixed;inset:0;z-index:1000;display:none;
+  background:radial-gradient(900px 700px at 50% 30%,#16203a 0%,#070a10 70%);
+  align-items:center;justify-content:center;flex-direction:column;
+  text-align:center;padding:24px;overflow:hidden;
+}
+#finale.show{display:flex;animation:fade .6s ease;}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+#finale .reveal-kicker{
+  font-family:'Major Mono Display',monospace;letter-spacing:.4em;
+  color:var(--accent);font-size:.8rem;margin-bottom:18px;
+  opacity:0;animation:up .8s .3s forwards;
+}
+#finale .reveal-phrase{
+  font-family:'Fraunces',serif;font-weight:900;
+  font-size:clamp(2.4rem,9vw,5rem);line-height:1.02;
+  color:#fff;text-shadow:0 0 40px rgba(200,162,74,.45);
+  opacity:0;animation:up 1s .6s forwards;max-width:14ch;
+}
+#finale .reveal-foot{
+  margin-top:26px;color:var(--ink);font-size:1.15rem;font-weight:400;
+  opacity:0;animation:up 1s 1.2s forwards;max-width:30ch;
+}
+@keyframes up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+canvas#fx{position:fixed;inset:0;z-index:999;pointer-events:none;display:none;}
+canvas#fx.show{display:block;}
+
+@media(max-width:420px){
+  h1{font-size:2rem}
+  .cell{width:30px;height:38px;font-size:1rem}
+  .spacer{width:30px;height:38px;}
+  .vault .v{width:20px;height:26px}
+}
+</style>
+</head>
+<body>
+
+<canvas id="fx"></canvas>
+
+<div id="finale">
+  <div class="reveal-kicker" id="revKicker">DECRYPTION COMPLETE</div>
+  <div class="reveal-phrase" id="revPhrase"></div>
+  <div class="reveal-foot" id="revFoot"></div>
+</div>
+
+<div class="wrap">
+  <div class="vault"><div class="vault-inner" id="vault"></div></div>
+
+  <header>
+    <div class="kicker">Happy 70th Birthday</div>
+    <h1 id="title">Your Birthday Puzzle</h1>
+    <p class="sub" id="subtitle">There are sixteen clues below. Solve each one and type your answer into the letter boxes — one letter per box. Every answer has one highlighted cell. Get them all right and those letters will spell out your birthday gift. Good luck.</p>
+  </header>
+
+  <div class="progress"><span id="solvedCount">0</span> / <span id="total">16</span> SOLVED</div>
+  <div class="bar"><i id="barFill"></i></div>
+
+  <div id="rows"></div>
+</div>
+
+<script>
+/* ================================================================
+   ★★★  EDIT ONLY THIS BLOCK  ★★★
+
+   Each entry:
+     clue   : the riddle / instruction shown to your dad
+     answer : the full answer word (letters only; no spaces).
+              For the numeric cell, write the number as a word OR
+              set "answer" to the digits, e.g. "8" — both work.
+     keyIndex : which letter of THIS answer feeds the hidden
+                phrase (0 = first letter, 1 = second, etc.)
+     hint   : optional small grey hint under the row ("" for none)
+
+   The hidden phrase is built from each answer's keyIndex letter,
+   IN ORDER. It currently spells:  ISLAY TOUR 4 TH SEPT
+
+   To insert a SPACE in the revealed phrase, the SPACES array
+   below lists which clue numbers are followed by a gap.
+
+   You can change clues/answers freely. Just make sure each
+   answer actually contains a letter at the keyIndex you choose,
+   and that those letters in order spell what you want revealed.
+   ================================================================ */
+
+const PUZZLE = [
+  // ★ EDIT CLUES BELOW — answers are locked in; change the clue text to suit.
+  // Key letter for each row is shown in the comment on the right.
+
+  { clue:"Clue 1",   answer:"ISLAY",                keyIndex:0, hint:"" },                  // I
+  { clue:"Clue 2",   answer:"STPETERSBURG",         keyIndex:0, hint:"" },                  // S
+  { clue:"Clue 3",   answer:"SINKELF",              keyIndex:5, hint:"" },                  // L — ★ CONFIRM SPELLING (see note below)
+  { clue:"Clue 4",   answer:"CLAPTON",              keyIndex:2, hint:"" },                  // A
+  { clue:"Clue 5",   answer:"PHYSICALGRAFFITI",     keyIndex:2, hint:"" },                  // Y
+  { clue:"Clue 6",   answer:"WHISTLER",             keyIndex:4, hint:"" },                  // T
+  { clue:"Clue 7",   answer:"SCOTLAND",             keyIndex:2, hint:"" },                  // O
+  { clue:"Clue 8",   answer:"INTHROUGHTHEOUTDOOR",  keyIndex:6, hint:"" },                  // U — ★ PDF showed OUR; corrected to OUT (album title) — confirm
+  { clue:"Clue 9",   answer:"CHARLIESBAR",          keyIndex:3, hint:"" },                  // R
+  { clue:"Clue 10", answer:"4",            keyIndex:0, hint:"numeric" },           // 4
+  { clue:"Clue 11",  answer:"PEAT",                 keyIndex:3, hint:"" },                  // T
+  { clue:"Clue 12",  answer:"HEMINGWAYDAIQUIRI",    keyIndex:0, hint:"" },                  // H — ★ PDF showed HEMMINGWAY; corrected to HEMINGWAY — confirm
+  { clue:"Clue 13",  answer:"THEKURSAAL",           keyIndex:6, hint:"" },                  // S
+  { clue:"Clue 14",  answer:"GEOFF",                keyIndex:1, hint:"" },                  // E
+  { clue:"Clue 15",  answer:"PEA",                  keyIndex:0, hint:"" },                  // P
+  { clue:"Clue 16",  answer:"CAPTAIN",              keyIndex:3, hint:"" },                  // T
+];
+
+// After which clue NUMBERS (1-based) should the revealed phrase show a space?
+const SPACES = [5, 9, 10, 12]; // -> "ISLAY TOUR 4 TH SEPT"
+
+// Headline text shown on the finished reveal screen:
+const REVEAL_PHRASE = "We're taking you to Islay";
+const REVEAL_FOOT   = "A long weekend on the island, just the three of us. Happy 70th, Dad. 4th September 2026.";
+
+/* ================================================================
+   ★★★  STOP EDITING HERE — engine below  ★★★
+   ================================================================ */
+
+const norm = s => s.toUpperCase().replace(/[^A-Z0-9]/g,"");
+const rowsEl = document.getElementById('rows');
+const vaultEl = document.getElementById('vault');
+document.getElementById('total').textContent = PUZZLE.length;
+
+let solved = new Array(PUZZLE.length).fill(false);
+
+// build vault (hidden-phrase preview strip)
+const vaultCells = [];
+PUZZLE.forEach((p,i)=>{
+  const v=document.createElement('div'); v.className='v'; v.textContent='';
+  vaultEl.appendChild(v); vaultCells.push(v);
+  if(SPACES.includes(i+1)){
+    const sp=document.createElement('div'); sp.className='v space'; vaultEl.appendChild(sp);
+  }
+});
+
+// build rows
+PUZZLE.forEach((p,idx)=>{
+  const ans = norm(p.answer);
+  const row=document.createElement('div'); row.className='row'; row.dataset.idx=idx;
+
+  const top=document.createElement('div'); top.className='row-top';
+  const num=document.createElement('div'); num.className='num'; num.textContent=String(idx+1).padStart(2,'0');
+  const clue=document.createElement('div'); clue.className='clue'; clue.textContent=p.clue;
+  const status=document.createElement('div'); status.className='status'; status.textContent='pending';
+  top.appendChild(num); top.appendChild(clue); top.appendChild(status); row.appendChild(top);
+
+  const cells=document.createElement('div'); cells.className='cells';
+  const inputs=[];
+
+  // spacers to align key column — max keyIndex in this puzzle is 6
+  const KEY_COL=6;
+  for(let s=0;s<KEY_COL-p.keyIndex;s++){
+    const sp=document.createElement('div'); sp.className='spacer';
+    cells.appendChild(sp);
+  }
+
+  for(let c=0;c<ans.length;c++){
+    const inp=document.createElement('input');
+    inp.className='cell'+(c===p.keyIndex?' key':'');
+    inp.maxLength=1; inp.autocapitalize='characters'; inp.inputMode='text';
+    inp.dataset.row=idx; inp.dataset.col=c;
+    inputs.push(inp); cells.appendChild(inp);
+  }
+  row.appendChild(cells);
+
+  if(p.hint){
+    const h=document.createElement('div'); h.className='hint'; h.textContent='— '+p.hint+' —';
+    row.appendChild(h);
+  }
+  rowsEl.appendChild(row);
+
+  // input behaviour
+  inputs.forEach((inp,c)=>{
+    inp.addEventListener('focus',()=>{
+      // keep the focused cell visible within the horizontally-scrolling row
+      const cellsEl=inp.closest('.cells');
+      const cw=cellsEl.clientWidth;
+      const il=inp.offsetLeft;
+      const iw=inp.offsetWidth;
+      if(il<cellsEl.scrollLeft) cellsEl.scrollLeft=il-8;
+      else if(il+iw>cellsEl.scrollLeft+cw) cellsEl.scrollLeft=il+iw-cw+8;
+    });
+    inp.addEventListener('input',()=>{
+      inp.value=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+      if(inp.value && c<inputs.length-1) inputs[c+1].focus();
+      checkRow(idx,inputs,ans,p.keyIndex);
+    });
+    inp.addEventListener('keydown',e=>{
+      if(e.key==='Backspace' && !inp.value && c>0){inputs[c-1].focus();}
+    });
+  });
+});
+
+function checkRow(idx,inputs,ans,keyIndex){
+  const guess=inputs.map(i=>i.value).join('');
+  if(guess.length<ans.length) return;
+  if(guess===ans){
+    if(!solved[idx]){
+      solved[idx]=true;
+      const rowEl=document.querySelector('.row[data-idx="'+idx+'"]');
+      rowEl.classList.add('solved');
+      const statusEl=rowEl.querySelector('.status');
+      if(statusEl) statusEl.textContent='complete';
+      inputs.forEach((inp,c)=>{
+        inp.blur(); inp.readOnly=true; inp.tabIndex=-1;
+        setTimeout(()=>{
+          inp.classList.add('pop');
+          setTimeout(()=>inp.classList.remove('pop'), 520);
+        }, c * 45);
+      });
+      litVault(idx,ans[keyIndex]);
+      updateProgress();
+      // scroll back to show the gold column once the pop animation settles
+      setTimeout(()=>{
+        rowEl.querySelector('.cells').scrollTo({left:0,behavior:'smooth'});
+      }, 620);
+    }
+  } else {
+    inputs.forEach(i=>{i.classList.add('shake'); setTimeout(()=>i.classList.remove('shake'),360);});
+  }
+}
+
+function litVault(idx,letter){
+  const v=vaultCells[idx];
+  v.textContent=letter; v.classList.add('lit');
+}
+
+function updateProgress(){
+  const n=solved.filter(Boolean).length;
+  document.getElementById('solvedCount').textContent=n;
+  document.getElementById('barFill').style.width=(n/PUZZLE.length*100)+'%';
+  if(n===PUZZLE.length) setTimeout(launchFinale,650);
+}
+
+/* ---------- finale ---------- */
+function launchFinale(){
+  document.getElementById('revPhrase').textContent=REVEAL_PHRASE;
+  document.getElementById('revFoot').textContent=REVEAL_FOOT;
+  document.getElementById('finale').classList.add('show');
+  startFireworks();
+}
+
+function startFireworks(){
+  const cv=document.getElementById('fx'); cv.classList.add('show');
+  const ctx=cv.getContext('2d');
+  let W,H; function size(){W=cv.width=innerWidth;H=cv.height=innerHeight;} size(); addEventListener('resize',size);
+  const colours=['#c8a24a','#f0d488','#ffffff','#7fd1a0','#ff9ec4','#9db8ff'];
+  let parts=[];
+  function burst(x,y){
+    const n=60+Math.random()*30;
+    for(let i=0;i<n;i++){
+      const a=Math.random()*Math.PI*2, sp=Math.random()*5+1.5;
+      parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+        life:1,col:colours[(Math.random()*colours.length)|0],size:Math.random()*2.5+1.2});
+    }
+  }
+  let t=0;
+  function loop(){
+    ctx.fillStyle='rgba(7,10,16,.22)'; ctx.fillRect(0,0,W,H);
+    if(t%24===0) burst(Math.random()*W,Math.random()*H*0.55+H*0.08);
+    t++;
+    parts.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.045; p.vx*=0.99; p.life-=0.012;
+      ctx.globalAlpha=Math.max(p.life,0);
+      ctx.fillStyle=p.col;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+    parts=parts.filter(p=>p.life>0);
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+/* ---- dev helper: type solveAll() in console to test the finale ---- */
+window.solveAll=function(){
+  PUZZLE.forEach((p,idx)=>{
+    if(solved[idx])return;
+    const ans=norm(p.answer);
+    const inputs=[...document.querySelectorAll('.row[data-idx="'+idx+'"] .cell')];
+    inputs.forEach((inp,c)=>inp.value=ans[c]);
+    solved[idx]=true;
+    document.querySelector('.row[data-idx="'+idx+'"]').classList.add('solved');
+    litVault(idx,ans[p.keyIndex]);
+  });
+  updateProgress();
+};
+</script>
+</body>
+</html>
